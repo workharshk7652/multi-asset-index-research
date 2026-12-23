@@ -48,3 +48,24 @@ Across 2007-2025, equal weighting had the smallest peak-to-trough loss and the l
 
 ![Portfolio values](reports/figures/portfolio_nav.png)
 ![Portfolio drawdowns](reports/figures/portfolio_drawdown.png)
+
+## Option pricing and replication
+
+Install the independent validation dependency and run the experiment from the root.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[test,validation]"
+.\.venv\Scripts\python.exe experiments/pricing.py
+```
+
+The pricing package implements European Black-Scholes-Merton, European and American CRR trees, and European Monte Carlo under risk-neutral geometric Brownian motion. Rates and dividend yields compound continuously. Vega and rho measure a unit decimal change (divide by 100 for one percentage point). Theta measures one year of elapsed time. Tests compare analytical Greeks with centered differences.
+
+Across 720 European calls and puts the largest absolute difference from QuantLib 1.44.1's discounted Black formula was $5.51e-14. The grid varies strike, time, rates, volatility and dividend yield at a $100 spot. Bracketed Newton and bisection recovered theoretical volatilities within 3.73e-10 in decimal units. These checks measure numerical agreement on model prices, without market quotes.
+
+The figure uses a one-year $100 strike at $100 spot, 20% volatility, 5% interest and zero dividends. Convergence and hedge comparisons use the call.
+
+- CRR absolute pricing error declined from $0.1972 at 10 steps to $0.0020 at 1,000 steps.
+- Across 100 seeds at 50,000 terminal paths each, antithetic pairs reduced sample variance by 58.5% and the discounted stock control by 80.3% versus plain sampling. The control coefficient is fixed at half the payoff sign. Approximate 95% normal intervals use the standard error of independent draws or pair averages. Results depend on the contract and compare path counts, not runtime.
+- A replicating portfolio starts with the model premium, finances stock trades through cash earning or borrowing at 5%, and liquidates at expiry. Across 5,000 shared simulated paths with 252 steps, terminal replication error standard deviation fell from $1.914 for 21-session hedges to $0.440 for daily hedges. The comparison assumes zero fees and matching model dynamics. Optional fees apply to gross trades including entry and liquidation.
+
+![Option pricing, convergence and hedge errors](reports/figures/pricing.png)
