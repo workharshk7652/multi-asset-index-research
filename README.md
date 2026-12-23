@@ -9,3 +9,25 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[test]"
 .\.venv\Scripts\python.exe -m pytest
 ```
+
+## Historical asset study
+
+Run `.\.venv\Scripts\python.exe experiments/assets.py` from the root. The first run needs internet access. Yahoo Finance via yfinance and FRED CSV snapshots are cached under data/raw. Move the cached files aside to refresh them. Provider revisions can change results.
+
+Yahoo requests use inclusive start and exclusive end dates with auto_adjust=False. The loader keeps Close, Adj Close and actions separate. Only adjusted closes feed the study, so distributions are never added twice. No splits were reported for these ETFs in this sample. Verify share units before using Close for option strikes. Missing prices or unmatched ETF dates stop the experiment. A date absent from all three series would require an independent calendar check.
+
+FRED DGS3MO and VIXCLS are converted from percent to decimal. Each session uses the latest nonmissing observation strictly before its date, at most seven calendar days old. These are revised histories without vintage or release-time verification. Neither series enters ETF performance.
+
+The 2006 warm-up supplies the starting close and trailing windows. From January 3, 2007 through December 31, 2025 the aligned sample contains 4,780 daily simple returns. Growth compounds geometrically over 252 sessions per year. Volatility uses sample standard deviation times the square root of 252. Covariance is annualized by 252.
+
+| ETF | Annualized growth | Annualized volatility | Final value of $100 |
+| --- | ---: | ---: | ---: |
+| SPY | 10.68% | 19.76% | $684.86 |
+| IEF | 3.38% | 6.98% | $188.00 |
+| GLD | 10.16% | 17.51% | $626.97 |
+
+SPY and IEF daily returns had a correlation of -0.307 across the sample. This full-period estimate can conceal changes over time. Results exclude investor taxes and trading costs.
+
+![Reinvested ETF wealth](reports/figures/wealth.png)
+![Annualized trailing volatility](reports/figures/volatility.png)
+![Daily correlations](reports/figures/correlation.png)
