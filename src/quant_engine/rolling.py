@@ -7,7 +7,7 @@ from .allocation import contributions, covariance, exposure, markowitz, minimum_
 from .portfolio import mark_to_market, rebalance
 
 
-def decisions(daily, start, window=126, shrink=.2, target=.10):
+def decisions(daily, start, window=126, shrink=.2, target=.10, executions=None):
     """Yield execution dates and weights using only earlier observations."""
     dates = daily.index
     if not dates.is_unique or not dates.is_monotonic_increasing or not daily.columns.is_unique:
@@ -17,8 +17,14 @@ def decisions(daily, start, window=126, shrink=.2, target=.10):
         raise ValueError("Insufficient warm-up or no evaluation dates")
     months = dates.to_period("M")
     equal = np.full(daily.shape[1], 1/daily.shape[1])
-    for i in range(first-1, len(daily)):
-        if i != first-1 and (i == first or months[i] == months[i-1]):
+    if executions is not None:
+        positions = dates.get_indexer(executions)
+        if (positions < first-1).any() or (np.diff(positions) <= 0).any():
+            raise ValueError("Check execution dates and warm-up")
+    else:
+        positions = range(first-1, len(daily))
+    for i in positions:
+        if executions is None and i != first-1 and (i == first or months[i] == months[i-1]):
             continue
         history = daily.iloc[i-window:i]
         c = covariance(history, shrink)

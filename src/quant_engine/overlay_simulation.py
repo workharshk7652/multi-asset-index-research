@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from .pricing.risk import Greeks, greeks
 from .overlays import fund, marks
 
 
@@ -15,9 +16,14 @@ def simulate_overlay(close, income, inputs, target, rule, capital=100000,
             or not close.columns.equals(income.columns) or not dates.equals(income.index)
             or not dates.equals(inputs.index) or close.columns[0] != "SPY"):
         raise ValueError("Expected aligned observations with SPY first")
+    schedule = target if isinstance(target, pd.DataFrame) else None
+    if schedule is not None:
+        if not schedule.columns.equals(close.columns) or schedule.empty:
+            raise ValueError("Expected target columns in asset order")
+        target = schedule.iloc[0]
     weights = np.asarray(target, dtype=float)
     if (weights.shape != (close.shape[1],) or not np.isfinite(weights).all()
-            or weights.min() < 0 or weights.sum() > 1 or not 0 < capital < np.inf
+            or weights.min() < 0 or weights.sum() > 1+1e-12 or not 0 < capital < np.inf
             or not 0 <= etf_bps <= 1000 or not 0 <= premium_bps <= 10000):
         raise ValueError("Invalid target, costs or starting capital")
     if (not np.isfinite(np.column_stack([close, income, inputs])).all()
@@ -28,6 +34,10 @@ def simulate_overlay(close, income, inputs, target, rule, capital=100000,
     if len(rolls) < 2 or rolls[0] != dates[0] or (np.diff(months.asi8) > 1).any():
         raise ValueError("Start at prior month end and provide consecutive months")
     next_expiry = dict(zip(rolls[:-1], rolls[1:]))
+    if schedule is not None:
+        if (not schedule.index.equals(rolls[:-1]) or not np.isfinite(schedule).all().all()
+                or (schedule < 0).any().any() or (schedule.sum(axis=1) > 1+1e-12).any()):
+            raise ValueError("Need one funded target per opening or roll date")
     rates = inputs.DGS3MO.to_numpy()
     vols = inputs.VIXCLS.to_numpy()
     payments = income.to_numpy()
@@ -50,10 +60,12 @@ def simulate_overlay(close, income, inputs, target, rule, capital=100000,
         if date == expiry:
             settlement = shares[0]*sum(prices.values())
             cash += settlement
-            prices = {}
+            prices, legs = {}, []
             if date in next_expiry:
                 # Old liabilities and any ETF sales clear in one net transaction.
                 nav = holdings.sum() + cash
+                if schedule is not None:
+                    weights = schedule.loc[date].to_numpy(dtype=float)
                 expiry = next_expiry[date]
                 legs = rule.legs(spot)
                 prices = value(legs, expiry)
@@ -75,8 +87,22 @@ def simulate_overlay(close, income, inputs, target, rule, capital=100000,
             nav = holdings.sum()
         if cash < -1e-8 or not np.isfinite(nav) or nav <= 0:
             raise ArithmeticError("Invalid portfolio balance")
+        # Report signed positions and option-only Greeks after settlement and trading.
+        sensitivity = np.zeros(5)
+        positions = {"put": 0., "call": 0.}
+        for contract, ratio in legs:
+            units = shares[0]*ratio
+            positions[contract.kind] = units
+            if units:
+                remaining = (expiry-date).days/365
+                if vols[i] == 0:
+                    sensitivity[:] = np.nan
+                else:
+                    sensitivity += units*np.array(greeks(contract, spot, remaining,
+                                                         rates[i], vols[i], rule.yield_rate))
         rows.append([nav, cash, holdings.sum(), option, premium, settlement, fees,
-                     dividend, interest, *shares])
+                     dividend, interest, *shares, *positions.values(), *sensitivity])
     return pd.DataFrame(rows, index=dates, columns=[
         "nav", "cash", "etfs", "option", "premium", "settlement", "fees",
-        "income", "interest", *(s.lower()+"_units" for s in close.columns)])
+        "income", "interest", *(s.lower()+"_units" for s in close.columns),
+        "put_units", "call_units", *Greeks._fields])

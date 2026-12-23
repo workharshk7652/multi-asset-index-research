@@ -18,7 +18,7 @@ from quant_engine.returns import simple
 
 
 def reconcile(path, close):
-    units = path.filter(regex="_units$").shift(1).to_numpy()
+    units = path[[s.lower()+"_units" for s in close]].shift(1).to_numpy()
     gains = np.sum(units*close.diff().to_numpy(), axis=1)
     pnl = (gains + path.income + path.interest + path.option.diff()
            + path.premium + path.settlement - path.fees)

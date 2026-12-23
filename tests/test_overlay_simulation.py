@@ -46,3 +46,22 @@ def test_roll_settles_old_position_before_opening_new_one():
     assert roll.option == pytest.approx(-roll.premium)
     assert roll.nav == pytest.approx(first.cash + 720 + 135 - roll.fees)
     assert last.settlement == last.premium == last.option == 0
+
+
+def test_scheduled_positions_and_signed_greeks():
+    from quant_engine.pricing import Option
+    from quant_engine.pricing.risk import greeks, Greeks
+
+    dates = pd.to_datetime(["2020-01-31", "2020-02-28", "2020-03-31"])
+    quotes = pd.DataFrame({"SPY": [100, 110, 120]}, index=dates)
+    inputs = pd.DataFrame({"DGS3MO": 0., "VIXCLS": .2}, index=dates)
+    targets = pd.DataFrame({"SPY": [.5, 0.]}, index=dates[:-1])
+    rule = Overlay("Covered call")
+    path = simulate_overlay(quotes, quotes*0, inputs, targets, rule, capital=1000)
+    np.testing.assert_allclose(path.call_units, [-5, 0, 0])
+    expected = -5*np.array(greeks(Option("call", 105), 100, 28/365, 0, .2, .02))
+    np.testing.assert_allclose(path[list(Greeks._fields)].iloc[0], expected)
+    assert path.settlement.iloc[1] == pytest.approx(-25)
+    assert path.nav.iloc[-1] == path.cash.iloc[1]
+    with pytest.raises(ValueError):
+        simulate_overlay(quotes, quotes*0, inputs, targets.iloc[:1], rule)
