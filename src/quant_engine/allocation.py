@@ -51,3 +51,39 @@ def markowitz(cov, means):
     base = minimum_variance(cov)
     floor = .5 * (base @ means + np.max(means))
     return minimum_variance(cov, means, floor)
+
+
+def contributions(weights, cov):
+    """Volatility gradient and Euler contributions in annual volatility units."""
+    c = _matrix(cov)
+    w = np.asarray(weights, dtype=float)
+    variance = w @ c @ w
+    if not np.isfinite(variance) or variance <= 0:
+        raise ValueError("Risk decomposition requires positive variance")
+    marginal = c @ w / np.sqrt(variance)
+    return marginal, w * marginal
+
+
+def risk_parity(cov):
+    """At the positive optimum x_i (Cx)_i = 1. Normalize to unit capital."""
+    c = _matrix(cov)
+    if np.linalg.eigvalsh(c)[0] <= 0:
+        raise ValueError("Use positive definite covariance for parity")
+    c = c / c.diagonal().mean()
+    result = minimize(lambda x: .5*x @ c @ x - np.log(x).sum(),
+                      1 / np.sqrt(c.diagonal()), jac=lambda x: c @ x - 1/x,
+                      method="L-BFGS-B", bounds=[(1e-10, None)]*len(c),
+                      options={"gtol": 1e-10, "ftol": 1e-14})
+    x = result.x
+    if not result.success or np.max(abs(x*(c @ x)-1)) > 1e-5:
+        raise ArithmeticError("Risk budgets did not converge")
+    return x / x.sum()
+
+
+def exposure(volatility, target=.10):
+    """Fraction invested in the risky sleeve. No borrowing."""
+    if not np.isfinite([volatility, target]).all() or min(volatility, target) < 0:
+        raise ValueError("Expected finite nonnegative volatilities")
+    if target == 0:
+        return 0.
+    return 1. if volatility <= target else target / volatility
