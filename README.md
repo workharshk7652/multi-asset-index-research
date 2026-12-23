@@ -118,3 +118,23 @@ Starting with $100,000 on December 29, 2006, hold either 98% SPY or 60% SPY, 30%
 Equity puts cost $192,558 in gross premiums and paid $95,781 over 228 cycles. Monthly strike resets allow losses to accumulate across months. The equity call result depends heavily on modeled premium income. Scaling the volatility input to 85% and 70% of VIX lowered annual growth to 12.83% and 10.38% respectively, reversing the apparent advantage at the lower setting. These illustrative stresses do not calibrate observed SPY option prices. Collars share this sensitivity through the short call.
 
 ![Historical simulation with model-generated options](reports/figures/overlays.png)
+
+## Unified research runner
+
+Run the full comparison from the project root after installing the package.
+
+```powershell
+.\.venv\Scripts\python.exe experiments/research.py configs/research.toml
+```
+
+The TOML file sets inclusive calendar months, capital, selected strategies, benchmark, risk confidence, fees, estimation window, shrinkage, risk target and option assumptions. Use complete months within the cached 2006-2025 history with enough earlier sessions for estimation. The default compares 15 portfolios across 4,780 sessions. Each run writes a settings snapshot and eight CSV tables under data/processed/<config-stem>. Use a distinct configuration filename to preserve separate runs.
+
+All portfolios trade on the final observed session of each month with fractional shares. The initial trade occurs at the preceding month-end. Rolling weights use adjusted returns through the prior session. At each close the ledger accrues cash interest, credits distributions on existing units, marks positions, settles expiries, then executes scheduled trades and records NAV. No new positions open on the final date. The fixed portfolio targets 60/30/10, SPY targets 100% equity and the other portfolios use the rules above. This shared convention differs from the first-session schedules and dividend reinvestment of earlier standalone studies.
+
+- **ledger** records closing units, signed option quantities, premiums, settlements, fees, cash, marks and aggregate option-only Greeks. Vega and rho use a unit decimal change, theta a year. Zero-volatility Greeks on active legs are undefined.
+- **nav** starts at pre-trade capital. Opening fees enter the first return. **drawdowns** are relative to running peaks. **daily_pnl** and **attribution** report daily and total USD changes. Each ETF includes distributions. Option profit equals signed premium cash flow plus settlement plus the change in marked value. Costs are negative.
+- **metrics** reports cumulative return, geometric growth at 252 sessions, calendar CAGR using elapsed days/365.25, sample volatility and maximum drawdown. Sharpe and Sortino use daily excess returns over the same prior-rate ACT/365 cash accrual as the ledger. Both scale by the square root of 252. Sortino uses root mean squared negative excess across all sessions. Calmar divides CAGR by absolute maximum drawdown. Undefined ratios are blank.
+- VaR and expected shortfall are one-session fractional losses at 95% by default. Historical VaR is the smallest loss included in the worst 5% of observations. Expected shortfall averages that tail with fractional boundary weight. Normal VaR uses the normal quantile times sample volatility minus daily mean, both in daily units.
+- Beta and benchmark correlation use raw daily returns. **correlations** contains all pairwise correlations. **volatility_contributions** allocates annualized volatility by each return component's sample covariance with total return divided by daily portfolio volatility, scaled by the square root of 252. Contributions may be negative.
+
+In the default run, the mixed baseline averaged a 1.72% loss in its worst 5% of sessions versus 0.97% for the mixed collar. Each portfolio defines its own tail dates. This descriptive result depends on the synthetic premium assumptions discussed above.

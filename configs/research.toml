@@ -1,0 +1,24 @@
+# Inclusive calendar months. The initial trade uses the preceding month-end.
+start = "2007-01"
+end = "2025-12"
+capital = 100000.0
+confidence = 0.95
+benchmark = "SPY"
+strategies = [
+  "SPY", "Fixed", "Equal", "Min variance", "Markowitz", "Parity", "Target",
+  "Equity Unhedged", "Equity Covered call", "Equity Protective put", "Equity Collar",
+  "Mixed Unhedged", "Mixed Covered call", "Mixed Protective put", "Mixed Collar"
+]
+etf_bps = 10
+premium_bps = 100
+
+[allocation]
+window = 126
+shrink = 0.20
+target = 0.10
+
+[options]
+put = 0.95
+call = 1.05
+coverage = 1.0
+yield_rate = 0.02
