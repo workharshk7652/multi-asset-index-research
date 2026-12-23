@@ -92,3 +92,29 @@ Markowitz target weights changed most, averaging 15.00% monthly versus 2.23% for
 
 ![Monthly target weights](reports/figures/weights.png)
 ![Estimated frontier, risk contributions and realized volatility](reports/figures/allocation_risk.png)
+
+## Model-priced monthly SPY options
+
+Run `.\.venv\Scripts\python.exe experiments/overlays.py` to reproduce the figures, daily ledgers and summary CSVs under data/processed/overlays. This simulation uses hypothetical European cash-settled contracts. It has no historical option quotes, volatility surface, early assignment or actual bid-ask spreads.
+
+Starting with $100,000 on December 29, 2006, hold either 98% SPY or 60% SPY, 30% IEF and 8% GLD before option flows and trading costs. The remaining 2% funds premiums. Each observed month-end close settles old contracts and resets ETF weights and strikes through December 2025. The final close settles without renewal. The calendar assumes complete month-end observations and pre-scheduled closing execution. Each put covers all SPY units at 95% of spot and each short call at 105%. A collar holds both.
+
+- Use Yahoo Close and credit dividends and capital gains to cash on the recorded event date. Reject reported splits. Fractional units remain fixed between rolls.
+- Mark contracts daily with Black-Scholes-Merton, ACT/365, 2% dividend yield, prior available DGS3MO and a flat prior VIXCLS proxy across strikes. Cash compounds at the prior close's rate.
+- Charge 10 bps per dollar of ETF trades after setup and 1% of gross option premiums at entry. Scale down the ETF basket when cash is insufficient. Retain credits as cash. Net settlements against simultaneous trades, selling SPY if necessary at final settlement. No final ETF liquidation.
+- Participation divides mean monthly strategy return by mean matched benchmark return in months when the benchmark gained or lost. Cash flows are signed from the portfolio perspective. Net option cash flow excludes fees, financing and open marks.
+
+| Portfolio | Annual growth | Max drawdown | Up participation | Down participation |
+| --- | ---: | ---: | ---: | ---: |
+| Equity baseline | 10.51% | -54.40% | 100% | 100% |
+| Covered call | 15.78% | -39.03% | 105.6% | 80.8% |
+| Protective put | 6.76% | -48.97% | 81.9% | 93.4% |
+| Collar | 11.83% | -30.50% | 87.6% | 74.3% |
+| Multi-asset baseline | 8.65% | -32.72% | 100% | 100% |
+| Covered call | 11.74% | -24.21% | 105.3% | 79.8% |
+| Protective put | 6.30% | -28.16% | 83.3% | 93.0% |
+| Collar | 9.31% | -15.45% | 88.6% | 72.8% |
+
+Equity puts cost $192,558 in gross premiums and paid $95,781 over 228 cycles. Monthly strike resets allow losses to accumulate across months. The equity call result depends heavily on modeled premium income. Scaling the volatility input to 85% and 70% of VIX lowered annual growth to 12.83% and 10.38% respectively, reversing the apparent advantage at the lower setting. These illustrative stresses do not calibrate observed SPY option prices. Collars share this sensitivity through the short call.
+
+![Historical simulation with model-generated options](reports/figures/overlays.png)

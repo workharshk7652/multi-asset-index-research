@@ -76,7 +76,7 @@ def simulate_overlay(close, income, inputs, target, rule, capital=100000,
         if cash < -1e-8 or not np.isfinite(nav) or nav <= 0:
             raise ArithmeticError("Invalid portfolio balance")
         rows.append([nav, cash, holdings.sum(), option, premium, settlement, fees,
-                     dividend, interest, shares[0]])
+                     dividend, interest, *shares])
     return pd.DataFrame(rows, index=dates, columns=[
         "nav", "cash", "etfs", "option", "premium", "settlement", "fees",
-        "income", "interest", "spy_units"])
+        "income", "interest", *(s.lower()+"_units" for s in close.columns)])
