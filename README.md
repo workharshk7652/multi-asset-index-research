@@ -1,6 +1,10 @@
 # Multi-Asset Derivatives & Index Research Engine
 
-How do diversification, allocation rules and option hedges change downside risk and long-run growth? This project starts with US equity (SPY), Treasury (IEF) and gold (GLD) ETFs in USD. Planned option experiments use theoretical European prices.
+How do diversification, allocation rules and option hedges change downside risk and long-run growth? This project starts with US equity (SPY), Treasury (IEF) and gold (GLD) ETFs in USD. Option experiments use theoretical European prices.
+
+**[Read the final research report](reports/research.md)** | [Evaluation protocol](reports/protocol.md)
+
+Across 15 portfolios and 4,780 sessions, the monthly mixed collar reduced modeled tail losses in all three chronological periods. In 2021-2025, its annualized mean-return difference had a 95% block interval of -2.80 to +2.64 percentage points. The data leave the return advantage uncertain.
 
 ## Local setup (PowerShell)
 
@@ -138,3 +142,15 @@ All portfolios trade on the final observed session of each month with fractional
 - Beta and benchmark correlation use raw daily returns. **correlations** contains all pairwise correlations. **volatility_contributions** allocates annualized volatility by each return component's sample covariance with total return divided by daily portfolio volatility, scaled by the square root of 252. Contributions may be negative.
 
 In the default run, the mixed baseline averaged a 1.72% loss in its worst 5% of sessions versus 0.97% for the mixed collar. Each portfolio defines its own tail dates. This descriptive result depends on the synthetic premium assumptions discussed above.
+
+## Reproduce the final study
+
+After local setup, run the following commands from the repository root with the checked-in configuration unchanged.
+
+```powershell
+.\.venv\Scripts\python.exe experiments/research.py
+.\.venv\Scripts\python.exe experiments/robustness.py
+.\.venv\Scripts\python.exe experiments/sensitivity.py
+```
+
+The second command uses the first command's daily histories. It writes chronological metrics, annual walk-forward returns, paired intervals and regime tables under `data/processed/robustness/` and regenerates the [comparison figure](reports/figures/robustness.png). The third command reruns selected strategies and writes sensitivity.csv in the same local folder. The [report](reports/research.md) records the original run. Later provider revisions may affect reproduced numbers.
