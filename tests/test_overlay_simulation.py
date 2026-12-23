@@ -65,3 +65,13 @@ def test_scheduled_positions_and_signed_greeks():
     assert path.nav.iloc[-1] == path.cash.iloc[1]
     with pytest.raises(ValueError):
         simulate_overlay(quotes, quotes*0, inputs, targets.iloc[:1], rule)
+
+
+def test_quarterly_roll_does_not_settle_each_month():
+    dates = pd.to_datetime(["2020-01-31", "2020-02-28", "2020-03-31", "2020-04-30"])
+    quotes = pd.DataFrame({"SPY": [100, 80, 90, 85]}, index=dates)
+    inputs = pd.DataFrame({"DGS3MO": 0., "VIXCLS": .2}, index=dates)
+    path = simulate_overlay(quotes, quotes*0, inputs, [.5], Overlay("Protective put"),
+                            capital=1000, interval=3)
+    np.testing.assert_allclose(path.settlement, [0, 0, 0, 50])
+    assert (path.premium != 0).sum() == 1

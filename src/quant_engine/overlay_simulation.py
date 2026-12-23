@@ -8,7 +8,7 @@ from .overlays import fund, marks
 
 
 def simulate_overlay(close, income, inputs, target, rule, capital=100000,
-                     etf_bps=10, premium_bps=100):
+                     etf_bps=10, premium_bps=100, interval=1):
     """Use complete months bounded by an initial and final month-end close."""
     dates = close.index
     if (not isinstance(dates, pd.DatetimeIndex) or not dates.is_unique
@@ -33,6 +33,9 @@ def simulate_overlay(close, income, inputs, target, rule, capital=100000,
     rolls = dates[~months.duplicated(keep="last")]
     if len(rolls) < 2 or rolls[0] != dates[0] or (np.diff(months.asi8) > 1).any():
         raise ValueError("Start at prior month end and provide consecutive months")
+    if not isinstance(interval, int) or interval < 1 or (len(rolls)-1) % interval:
+        raise ValueError("Require whole trading intervals")
+    rolls = rolls[::interval]
     next_expiry = dict(zip(rolls[:-1], rolls[1:]))
     if schedule is not None:
         if (not schedule.index.equals(rolls[:-1]) or not np.isfinite(schedule).all().all()

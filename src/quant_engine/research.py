@@ -22,6 +22,10 @@ def compare(config, frames, inputs):
     rolls = ends[(ends.to_period("M") >= start-1) & (ends.to_period("M") <= end)]
     if start > end or not rolls.to_period("M").equals(pd.period_range(start-1, end, freq="M")):
         raise ValueError("Need consecutive months and the preceding close")
+    interval = config.get("interval_months", 1)
+    if not isinstance(interval, int) or interval < 1 or (len(rolls)-1) % interval:
+        raise ValueError("Require whole trading intervals")
+    rolls = rolls[::interval]
     sample = slice(rolls[0], rolls[-1])
 
     def field(key):
@@ -53,7 +57,7 @@ def compare(config, frames, inputs):
     for name in selected:
         target, rule = plans[name]
         path = simulate_overlay(close, income, inputs, target, rule, capital,
-                                config["etf_bps"], config["premium_bps"])
+                                config["etf_bps"], config["premium_bps"], interval)
         pnl[name], risk[name] = attribution(path, close, income, capital)
         paths[name] = path
     nav = pd.DataFrame({k: v.nav for k, v in paths.items()})
