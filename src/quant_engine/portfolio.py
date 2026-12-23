@@ -19,13 +19,14 @@ def mark_to_market(holdings, returns):
     return beginning_weights @ returns, holdings * (1 + returns)
 
 
-def rebalance(holdings, target, fee):
+def rebalance(holdings, target, fee, *, cash_last=False):
     """Charge fee on purchases and sales, funding both from NAV."""
     gross = holdings.sum()
     net = gross
     # Solve net = gross - fee * gross traded dollars by fixed point.
     for _ in range(50):
-        traded = np.abs(target * net - holdings).sum()
+        orders = np.abs(target * net - holdings)
+        traded = orders[:-1].sum() if cash_last else orders.sum()
         updated = gross - fee * traded
         if abs(updated - net) <= 1e-12 * gross:
             return target * updated, traded, fee * traded

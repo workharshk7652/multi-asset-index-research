@@ -1,7 +1,7 @@
 """Long-only allocations. Inputs use annual arithmetic means and covariance."""
 
 import numpy as np
-from scipy.optimize import minimize
+from scipy.optimize import minimize, least_squares
 
 
 def covariance(daily, shrink=0):
@@ -28,14 +28,17 @@ def minimum_variance(cov, means=None, floor=None):
     """Minimize half the variance, optionally requiring a return floor."""
     c = _matrix(cov)
     n = len(c)
-    constraints = [{"type": "eq", "fun": lambda w: w.sum()-1}]
+    initial = np.full(n, 1/n)
+    constraints = [{"type": "eq", "fun": lambda w: w.sum()-1, "jac": lambda w: np.ones(n)}]
     if floor is not None:
         m = np.asarray(means, dtype=float)
         if (m.shape != (n,) or not np.isfinite(m).all()
                 or not np.isfinite(floor) or floor > m.max()):
             raise ValueError("Invalid or infeasible return floor")
-        constraints.append({"type": "ineq", "fun": lambda w: w @ m - floor})
-    result = minimize(lambda w: .5*w @ c @ w, np.full(n, 1/n), jac=lambda w: c @ w,
+        if initial @ m < floor:
+            initial = np.eye(n)[m.argmax()]
+        constraints.append({"type": "ineq", "fun": lambda w: w @ m - floor, "jac": lambda w: m})
+    result = minimize(lambda w: .5*w @ c @ w, initial, jac=lambda w: c @ w,
                       method="SLSQP", bounds=[(0, 1)]*n, constraints=constraints,
                       options={"ftol": 1e-13, "maxiter": 500})
     if not result.success:
@@ -70,10 +73,10 @@ def risk_parity(cov):
     if np.linalg.eigvalsh(c)[0] <= 0:
         raise ValueError("Use positive definite covariance for parity")
     c = c / c.diagonal().mean()
-    result = minimize(lambda x: .5*x @ c @ x - np.log(x).sum(),
-                      1 / np.sqrt(c.diagonal()), jac=lambda x: c @ x - 1/x,
-                      method="L-BFGS-B", bounds=[(1e-10, None)]*len(c),
-                      options={"gtol": 1e-10, "ftol": 1e-14})
+    # Solve the first-order conditions directly in positive coordinates.
+    result = least_squares(lambda x: x*(c @ x)-1, 1 / np.sqrt(c.diagonal()),
+                           jac=lambda x: np.diag(c @ x) + x[:, None]*c,
+                           bounds=(1e-12, np.inf), gtol=1e-12)
     x = result.x
     if not result.success or np.max(abs(x*(c @ x)-1)) > 1e-5:
         raise ArithmeticError("Risk budgets did not converge")

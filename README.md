@@ -69,3 +69,26 @@ The figure uses a one-year $100 strike at $100 spot, 20% volatility, 5% interest
 - A replicating portfolio starts with the model premium, finances stock trades through cash earning or borrowing at 5%, and liquidates at expiry. Across 5,000 shared simulated paths with 252 steps, terminal replication error standard deviation fell from $1.914 for 21-session hedges to $0.440 for daily hedges. The comparison assumes zero fees and matching model dynamics. Optional fees apply to gross trades including entry and liquidation.
 
 ![Option pricing, convergence and hedge errors](reports/figures/pricing.png)
+
+## Rolling allocation study
+
+Run `.\.venv\Scripts\python.exe experiments/allocations.py` after installing the package with SciPy. The study uses the same 4,780 returns, opening capital and ETF trading fees as the portfolio comparison. Each of 228 allocations uses 126 daily observations ending one session before execution. The initial allocation is set at the December 29, 2006 close. Subsequent orders execute at the first close of each new month starting February 2007.
+
+Annual covariance C is 252 times sample covariance with off-diagonal entries multiplied by 0.8. The median matrix condition number fell from 14.23 to 11.44 with shrinkage. The median Frobenius norm of monthly changes fell from 0.00545 to 0.00520. Neither measure establishes better forecasts.
+
+- Portfolio variance is the variance of the weighted sum of returns, w' C w. Minimum variance minimizes this quadratic over nonnegative weights summing to one. Markowitz adds a return floor halfway from the minimum-variance portfolio's estimated mean to the largest asset mean. Annual means use 252 times the daily arithmetic mean.
+- Marginal risk is Cw divided by portfolio volatility. Multiplying each component by its weight gives contributions that sum to volatility. Risk parity equalizes these forecast contributions.
+- Target scales equal weights by the smaller of one and 10% divided by estimated annual volatility. Cash earns simple ACT/365 interest using the latest DGS3MO observation strictly before the prior close date. Cash transfers incur no fees. The model treats cash as riskless for forecasts.
+
+| Strategy | Annualized growth | Annualized volatility | Max drawdown |
+| --- | ---: | ---: | ---: |
+| Equal weight | 8.71% | 9.01% | -21.15% |
+| Minimum variance | 5.18% | 5.71% | -19.83% |
+| Markowitz | 7.37% | 8.82% | -23.00% |
+| Risk parity | 6.94% | 6.51% | -17.81% |
+| 10% target | 7.86% | 8.28% | -19.68% |
+
+Markowitz target weights changed most, averaging 15.00% monthly versus 2.23% for parity (half the sum of absolute target changes, excluding drift). The average absolute gap between trailing 63-session volatility and 10% barely moved, from 3.14 percentage points for equal weights to 3.12 for targeting. The exposure cap prevents increasing risk in quiet periods. These full-sample results are exploratory.
+
+![Monthly target weights](reports/figures/weights.png)
+![Estimated frontier, risk contributions and realized volatility](reports/figures/allocation_risk.png)
