@@ -31,3 +31,20 @@ SPY and IEF daily returns had a correlation of -0.307 across the sample. This fu
 ![Reinvested ETF wealth](reports/figures/wealth.png)
 ![Annualized trailing volatility](reports/figures/volatility.png)
 ![Daily correlations](reports/figures/correlation.png)
+
+## Portfolio comparison
+
+Run `.\.venv\Scripts\python.exe experiments/portfolios.py` from the root. Each portfolio starts fully invested with $100,000 at the December 29, 2006 close. SPY is held throughout. The other portfolios target equal weights or 60% SPY, 30% IEF and 10% GLD. Weights drift until the first trading close of each new month beginning February 2007. That day's return accrues before the scheduled trade. Fractional holdings and execution at closing prices are assumed.
+
+Each rebalance deducts 10 basis points on every dollar bought or sold. Target positions use the remaining wealth after fees. Initial setup and final liquidation are excluded. Drawdowns include the starting capital as a possible peak.
+
+| Allocation | Total return | Annualized growth | Annualized volatility | Maximum drawdown |
+| --- | ---: | ---: | ---: | ---: |
+| SPY | 584.86% | 10.68% | 19.76% | -55.19% |
+| Equal weight | 387.64% | 8.71% | 9.01% | -21.15% |
+| 60/30/10 | 410.07% | 8.97% | 11.43% | -32.07% |
+
+Across 2007-2025, equal weighting had the smallest peak-to-trough loss and the lowest compound growth. These are descriptive full-sample comparisons. No allocation was optimized.
+
+![Portfolio values](reports/figures/portfolio_nav.png)
+![Portfolio drawdowns](reports/figures/portfolio_drawdown.png)
